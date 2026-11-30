@@ -1,0 +1,114 @@
+# Reminders -- an Agent of Empires plugin.
+#
+# Manifest schema: aoe-plugin-api/src/manifest.rs in agent-of-empires. The host
+# parses this strictly (deny_unknown_fields), so every key must match a field in
+# that schema. Field-by-field reference:
+# https://agent-of-empires.com/docs/plugin-api/
+
+# The `agent-of-empires.*` namespace is reserved: the host refuses an install
+# that claims it unless the release's tree hash is pinned in the featured index
+# (plugins/featured.toml in agent-of-empires). Pinning is therefore what makes
+# this plugin installable at all, not a badge added afterwards.
+id = "agent-of-empires.reminders"
+name = "Reminders"
+version = "0.1.0"
+# 23 adds host-managed suggested sessions (the `[suggestions]` block below).
+# The host refuses a manifest that declares a block newer than it parses, which
+# is the intent: suggestions are the whole point of this plugin.
+api_version = 23
+# The host refuses install/update outside this range. The floor tracks the
+# release that ships api_version 23.
+aoe_version = ">=1.24.0, <2.0.0"
+description = "Open iOS/macOS Reminders as suggested sessions, via remindctl."
+
+# `runtime.worker` runs the worker. `process.spawn` is what reads Reminders:
+# the worker shells out to `remindctl show all --json` and never touches the
+# Reminders database itself. `session.read` is only for `projects.list`, which
+# resolves the Start project below. The plugin asks for no session authority at
+# all -- suggestions are a host-rendered list and the host does the starting.
+capabilities = ["runtime.worker", "process.spawn", "session.read"]
+
+icon = "bell"
+
+# Comma-separated list names to read. Defaults name the lists this plugin was
+# written for; a list that does not exist is reported by the setup checks rather
+# than silently contributing nothing.
+[[settings]]
+key = "suggestion_lists"
+label = "Reminder lists"
+description = "List names to pull open reminders from, comma separated, as they appear in Reminders (for example AOE, Personal, Work)."
+type = "string"
+default = "AOE, Personal, Work"
+
+# How far ahead the "Upcoming reminders" source reaches. Overdue and due-today
+# items are always in "Reminders due", whatever this says.
+[[settings]]
+key = "suggestion_window_days"
+label = "Upcoming window (days)"
+description = "How many days ahead the Upcoming reminders source looks. Reminders due today or overdue are always under Reminders due."
+type = "integer"
+default = 7
+min = 1
+max = 60
+advanced = true
+
+# Reminders are not repositories, so there is no repo to link and the host's
+# Start route refuses an item with no Project. This names the one Project every
+# reminder session opens in; the worker resolves it against the registered
+# projects and sends its path as the item's `project` hint. Empty means Start
+# cannot run -- the setup checks say so -- while listing and dismissing still
+# work.
+[[settings]]
+key = "suggestion_project"
+label = "Start project"
+description = "Registered Project that a reminder's Start opens in, by name or path. Reminders have no repository of their own, so one Project hosts them all."
+type = "string"
+default = ""
+
+# A cap on the whole snapshot: one long-overdue list should not crowd out the
+# rest of the suggestions page.
+[[settings]]
+key = "suggestion_max_items"
+label = "Maximum suggestions"
+description = "Most reminders to publish at once, most urgent first."
+type = "integer"
+default = 25
+min = 1
+max = 200
+advanced = true
+
+# Suggested sessions (api_version 23). Each source is one criterion the host can
+# switch off per profile; the worker asks `suggestions.sources` before every
+# discovery and never looks up a criterion that is off. Variables are the
+# `{name}` placeholders a user can put in a prompt template for that criterion;
+# every item of that criterion carries all of them.
+[suggestions]
+
+[[suggestions.sources]]
+criterion = "reminders_due"
+label = "Reminders due"
+description = "Open reminders on your configured lists that are overdue or due today."
+variables = ["list", "title", "due", "status"]
+
+[[suggestions.sources]]
+criterion = "reminders_upcoming"
+label = "Upcoming reminders"
+description = "Open reminders on your configured lists due within the next few days."
+default_enabled = false
+variables = ["list", "title", "due", "status"]
+
+# Tier 1 worker: the executable the host spawns and supervises, speaking ndjson
+# JSON-RPC over stdio. The entrypoint MUST be plugin-relative so the daemon's
+# PATH never decides whether the worker launches. The build step runs in the
+# user's interactive shell at install/update, where PATH is reliable, and writes
+# a launcher that pins the interpreter that ran it.
+[runtime]
+kind = "command"
+command = [".aoe-build/bin/aoe-reminders-worker"]
+
+# Build output stays under .aoe-build/, which the host excludes from the plugin
+# tree hash. The plugin has no dependencies, so the build only resolves the
+# interpreter; nothing is installed into the source root.
+[[runtime.build]]
+command = ["python3", "scripts/write_worker_launcher.py"]
+platforms = ["macos"]

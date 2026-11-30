@@ -1,0 +1,11 @@
+# The [[runtime.build]] step writes the pinned-interpreter launcher here. The
+# host excludes only this top-level directory from the plugin tree hash, so
+# build output anywhere else would change the hash after an install and make the
+# featured pin stop matching.
+.aoe-build/
+
+# Byte-code caches are NOT excluded from the tree hash. Committing one, or
+# leaving one in a directory the hash is taken over, produces a pin that no
+# fresh install can match.
+__pycache__/
+*.py[cod]
