@@ -11,7 +11,7 @@
 # this plugin installable at all, not a badge added afterwards.
 id = "agent-of-empires.reminders"
 name = "Reminders"
-version = "0.1.0"
+version = "0.1.1"
 # 23 adds host-managed suggested sessions (the `[suggestions]` block below).
 # The host refuses a manifest that declares a block newer than it parses, which
 # is the intent: suggestions are the whole point of this plugin.
@@ -109,6 +109,11 @@ command = [".aoe-build/bin/aoe-reminders-worker"]
 # Build output stays under .aoe-build/, which the host excludes from the plugin
 # tree hash. The plugin has no dependencies, so the build only resolves the
 # interpreter; nothing is installed into the source root.
+# The launcher is a `/bin/sh` script around the interpreter that ran the build,
+# so it builds on any POSIX platform, Windows excluded. Building on Linux too
+# matters: Reminders is macOS-only and `remindctl` will be absent there, and a
+# worker that starts to report that is better than a build step that never runs,
+# which leaves the host with a runtime command that does not exist.
 [[runtime.build]]
 command = ["python3", "scripts/write_worker_launcher.py"]
-platforms = ["macos"]
+platforms = ["macos", "linux"]

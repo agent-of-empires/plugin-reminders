@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Build the worker launcher on Linux as well as macOS, so the plugin starts
+  there and reports that `remindctl` is missing instead of failing to spawn a
+  worker that was never built.
+
 ## 0.1.0
 
 - Suggested sessions from iOS/macOS Reminders, read through `remindctl`.
