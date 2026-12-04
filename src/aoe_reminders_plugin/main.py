@@ -45,8 +45,10 @@ LISTS_SETTING = "suggestion_lists"
 PROJECT_SETTING = "suggestion_project"
 WINDOW_SETTING = "suggestion_window_days"
 MAX_SETTING = "suggestion_max_items"
-DEFAULT_LISTS = "AOE, Personal, Work"
-DEFAULT_WINDOW_DAYS = 7
+# Empty means every list in Reminders: the names are already in remindctl's
+# output, so nothing here needs to guess which lists a user has.
+DEFAULT_LISTS = ""
+DEFAULT_WINDOW_DAYS = 14
 DEFAULT_MAX_ITEMS = 25
 
 # A wedged host must never freeze the worker: an unanswered host RPC times out
@@ -264,9 +266,6 @@ class Runtime:
             self._set_items([])
             return
         lists, window, cap = self._settings()
-        if not lists:
-            self._error("No reminder lists are configured: set Reminder lists in this plugin's settings.")
-            return
         try:
             raw = reminders.load_reminders()
         except reminders.RemindctlError as exc:
@@ -301,17 +300,6 @@ class Runtime:
             )
             return report
         report.append(reminders.check("remindctl", "remindctl is installed", "ok", shutil.which(reminders.REMINDCTL) or ""))
-        if not lists:
-            report.append(
-                reminders.check(
-                    "lists",
-                    "Reminder lists are configured",
-                    "fail",
-                    "No list names are set in this plugin's settings.",
-                    "Set Reminder lists to the lists you want suggestions from, comma separated.",
-                ),
-            )
-            return report
         try:
             raw = reminders.load_reminders()
         except reminders.RemindctlError as exc:
@@ -338,16 +326,21 @@ class Runtime:
         available = reminders.list_names(raw)
         missing = [name for name in lists if name not in available]
         open_count = len(reminders.open_reminders(raw, lists))
+        if not lists:
+            detail = (
+                f"Reading every list: {open_count} open reminder{'s' if open_count != 1 else ''} "
+                f"across {', '.join(available) or 'no lists'}."
+            )
+        elif missing:
+            detail = f"Not found in Reminders: {', '.join(missing)}. Lists seen: {', '.join(available) or 'none'}."
+        else:
+            detail = f"{open_count} open reminder{'s' if open_count != 1 else ''} across {', '.join(lists)}."
         report.append(
             reminders.check(
                 "lists",
-                "Reminder lists are configured",
+                "Reminder lists are readable",
                 "warn" if missing else "ok",
-                (
-                    f"Not found in Reminders: {', '.join(missing)}. Lists seen: {', '.join(available) or 'none'}."
-                    if missing
-                    else f"{open_count} open reminder{'s' if open_count != 1 else ''} across {', '.join(lists)}."
-                ),
+                detail,
             ),
         )
         return report
