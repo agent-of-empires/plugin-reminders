@@ -3,8 +3,14 @@ name: PR Title Check
 # Enforce Conventional Commits on the PR title. Squash-merge makes the title the
 # commit subject release-please consumes for the version bump and CHANGELOG.md.
 
+# `pull_request`, not `pull_request_target`: since 2026-12-02 GitHub blocks
+# `pull_request_target` in public repositories by default, and a blocked run dies
+# as a startup_failure with no jobs before any step can explain itself. This job
+# only reads the title out of the event payload, so it needs neither secrets nor
+# a write token and the read-only token of `pull_request` is enough.
+
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
