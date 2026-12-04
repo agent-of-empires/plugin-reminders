@@ -1,17 +1,28 @@
 # Changelog
 
-## 0.1.2
+## [0.2.0](https://github.com/agent-of-empires/plugin-reminders/compare/v0.1.1...v0.2.0) (2026-12-04)
 
-- **One source instead of two.** `reminders_due` and `reminders_upcoming` are
-  replaced by a single `reminders` criterion covering overdue, due-today and
-  upcoming items, with the date band carried by each item's `status` variable.
-  A fresh install therefore shows the next 14 days of open work, not just today,
-  and narrowing to today is a window setting rather than a second toggle.
-  Profile preferences that mention the old criteria no longer apply.
-- **Reminder lists are inferred.** `suggestion_lists` now defaults to empty,
-  meaning every list remindctl reports, instead of this plugin's author's lists.
-  The setup check reports how many open reminders it is reading and from which
-  lists. Set names to narrow it.
+
+### Features
+
+* **suggestions:** publish one source and read every list by default ([#1](https://github.com/agent-of-empires/plugin-reminders/issues/1)) ([2bd859e](https://github.com/agent-of-empires/plugin-reminders/commit/2bd859efb051c46c661d52605f4e6d6633a2920f))
+* **suggestions:** one source instead of two. `reminders_due` and
+  `reminders_upcoming` are replaced by a single `reminders` criterion covering
+  overdue, due-today and upcoming items, with the date band carried by each
+  item's `status` variable. A fresh install therefore shows the next 14 days of
+  open work, not just today, and narrowing to today is a window setting rather
+  than a second toggle. Profile preferences that mention the old criteria no
+  longer apply.
+* **suggestions:** reminder lists are inferred. `suggestion_lists` now defaults
+  to empty, meaning every list remindctl reports, instead of this plugin's
+  author's lists. The setup check reports how many open reminders it is reading
+  and from which lists. Set names to narrow it.
+* publish Reminders as a suggested-sessions plugin ([a1c89cd](https://github.com/agent-of-empires/plugin-reminders/commit/a1c89cd04ddc701265f223538f6604ae9a95b14e))
+
+
+### Bug Fixes
+
+* **build:** build the worker launcher on Linux too ([f064cdb](https://github.com/agent-of-empires/plugin-reminders/commit/f064cdb616b1e5d9ac2eb5692c07cafea4183071))
 
 ## 0.1.1
 
