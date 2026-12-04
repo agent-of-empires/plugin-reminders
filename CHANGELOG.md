@@ -17,8 +17,6 @@
   to empty, meaning every list remindctl reports, instead of this plugin's
   author's lists. The setup check reports how many open reminders it is reading
   and from which lists. Set names to narrow it.
-* publish Reminders as a suggested-sessions plugin ([a1c89cd](https://github.com/agent-of-empires/plugin-reminders/commit/a1c89cd04ddc701265f223538f6604ae9a95b14e))
-
 
 ### Bug Fixes
 
