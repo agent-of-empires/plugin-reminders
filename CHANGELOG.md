@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/agent-of-empires/plugin-reminders/compare/v0.1.2...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* publish Reminders as a suggested-sessions plugin ([a1c89cd](https://github.com/agent-of-empires/plugin-reminders/commit/a1c89cd04ddc701265f223538f6604ae9a95b14e))
+* **suggestions:** publish one source and read every list by default ([#1](https://github.com/agent-of-empires/plugin-reminders/issues/1)) ([2bd859e](https://github.com/agent-of-empires/plugin-reminders/commit/2bd859efb051c46c661d52605f4e6d6633a2920f))
+
+
+### Bug Fixes
+
+* **build:** build the worker launcher on Linux too ([f064cdb](https://github.com/agent-of-empires/plugin-reminders/commit/f064cdb616b1e5d9ac2eb5692c07cafea4183071))
+
 ## 0.1.2
 
 - **One source instead of two.** `reminders_due` and `reminders_upcoming` are
