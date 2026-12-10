@@ -4,10 +4,8 @@
 access path: the plugin never opens the Reminders database, so the user's
 grant lives where the CLI already asked for it.
 
-One criterion is published: every open reminder on the configured lists that is
-overdue, due today, or due within the window. The date band shows up in the
-item's `status` variable and its reason rather than in a separate source, so
-splitting the page by urgency never costs the user a settings switch. Undated
+Two criteria are published, matching the two reasons a reminder is worth a
+session *now*: it is due (overdue or today), or it is coming up. Undated
 reminders are skipped -- "someday" items are most of a Reminders database and
 none of them say what to do next.
 """
@@ -30,9 +28,9 @@ FETCH_TIMEOUT_SECONDS = 15
 # app is the nearest honest target; the row's own reference names the list.
 SOURCE_URL = "https://www.icloud.com/reminders/"
 
-# The single criterion published here, mirrored by the `[[suggestions.sources]]`
-# block in aoe-plugin.toml. The host validates every item against it.
-CRITERIA: tuple[str, ...] = ("reminders",)
+# Provider ranking order, mirrored by the `[[suggestions.sources]]` blocks in
+# aoe-plugin.toml.
+CRITERIA: tuple[str, ...] = ("reminders_due", "reminders_upcoming")
 # Every item of a criterion carries exactly these; the host rejects the whole
 # snapshot otherwise.
 VARIABLES: tuple[str, ...] = ("list", "title", "due", "status")
@@ -105,12 +103,7 @@ def load_reminders(binary: str = REMINDCTL, timeout: int = FETCH_TIMEOUT_SECONDS
 
 
 def parse_lists(raw: Any) -> list[str]:
-    """List names from the comma-separated setting, order kept, duplicates dropped.
-
-    An empty result means "no filter": every list remindctl reports. The names a
-    user would otherwise type are already in that JSON's `listName` field, so the
-    plugin asks for them only when someone wants to narrow the output.
-    """
+    """List names from the comma-separated setting, order kept, duplicates dropped."""
     if not isinstance(raw, str):
         return []
     seen: set[str] = set()
@@ -124,13 +117,9 @@ def parse_lists(raw: Any) -> list[str]:
 
 
 def open_reminders(raw: list[dict[str, Any]], lists: list[str]) -> list[dict[str, Any]]:
-    """Incomplete reminders, filtered to `lists` unless it is empty."""
+    """Incomplete reminders on the configured lists."""
     wanted = set(lists)
-    return [
-        item
-        for item in raw
-        if not item.get("isCompleted") and (not wanted or item.get("listName") in wanted)
-    ]
+    return [item for item in raw if not item.get("isCompleted") and item.get("listName") in wanted]
 
 
 def list_names(raw: list[dict[str, Any]]) -> list[str]:
@@ -267,14 +256,14 @@ def build_items(
     project: str | None = None,
     today: date | None = None,
 ) -> list[dict[str, Any]]:
-    """Map remindctl's rows to suggestion items for the enabled criterion.
+    """Map remindctl's rows to suggestion items for the enabled criteria.
 
-    `lists` narrows the rows; empty reads every list. Undated reminders are
-    dropped, as is anything further out than `window_days`. Ranking is by
-    urgency, then due date, then title.
+    Undated reminders are dropped, as is anything further out than
+    `window_days`. Ranking is by urgency, then due date, then title.
     """
     today = today or date.today()
-    if not (set(enabled) & set(CRITERIA)):
+    wanted = set(enabled) & set(CRITERIA)
+    if not lists or not wanted:
         return []
     ranked: list[tuple[tuple[int, date, str], dict[str, Any]]] = []
     for reminder in open_reminders(raw, lists):
@@ -282,9 +271,15 @@ def build_items(
         if due is None:
             continue
         status = classify(due, today)
-        if status == STATUS_UPCOMING and (due - today).days > window_days:
+        if status == STATUS_OVERDUE or status == STATUS_TODAY:
+            criterion = "reminders_due"
+        else:
+            if (due - today).days > window_days:
+                continue
+            criterion = "reminders_upcoming"
+        if criterion not in wanted:
             continue
-        item = _item(reminder, status=status, due=due, criterion=CRITERIA[0], project=project)
+        item = _item(reminder, status=status, due=due, criterion=criterion, project=project)
         if item is None:
             continue
         ranked.append(((_ORDER[status], due, item["title"].lower()), item))
