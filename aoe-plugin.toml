@@ -30,27 +30,24 @@ capabilities = ["runtime.worker", "process.spawn", "session.read"]
 
 icon = "bell"
 
-# Comma-separated list names to read, empty for all of them. The default is
-# empty on purpose: `remindctl show all --json` already reports every list's
-# name, so a plugin that ships a list of names is deciding for its users which
-# lists they have. A name that does not exist is reported by the setup checks
-# rather than silently contributing nothing.
+# Comma-separated list names to read. Defaults name the lists this plugin was
+# written for; a list that does not exist is reported by the setup checks rather
+# than silently contributing nothing.
 [[settings]]
 key = "suggestion_lists"
 label = "Reminder lists"
-description = "Lists to read, comma separated, as they appear in Reminders. Leave empty to use every list."
+description = "List names to pull open reminders from, comma separated, as they appear in Reminders (for example AOE, Personal, Work)."
 type = "string"
-default = ""
+default = "AOE, Personal, Work"
 
-# How far ahead the source reaches. Overdue and due-today items are always
-# included, whatever this says. The default is deliberately wider than a week: a
-# whole week of open work should not need a settings change before it shows up.
+# How far ahead the "Upcoming reminders" source reaches. Overdue and due-today
+# items are always in "Reminders due", whatever this says.
 [[settings]]
 key = "suggestion_window_days"
 label = "Upcoming window (days)"
-description = "How far ahead to include open reminders. Reminders due today or overdue are always included."
+description = "How many days ahead the Upcoming reminders source looks. Reminders due today or overdue are always under Reminders due."
 type = "integer"
-default = 14
+default = 7
 min = 1
 max = 60
 advanced = true
@@ -80,22 +77,24 @@ min = 1
 max = 200
 advanced = true
 
-# Suggested sessions (api_version 23). The source is the criterion the host can
+# Suggested sessions (api_version 23). Each source is one criterion the host can
 # switch off per profile; the worker asks `suggestions.sources` before every
 # discovery and never looks up a criterion that is off. Variables are the
 # `{name}` placeholders a user can put in a prompt template for that criterion;
-# every item carries all of them.
-#
-# One source, not two: overdue, today and upcoming reminders are one stream of
-# open work with one switch. The date band is carried by each item's `status`
-# variable and its reason, so a user who wants today only narrows the window
-# instead of discovering a second toggle.
+# every item of that criterion carries all of them.
 [suggestions]
 
 [[suggestions.sources]]
-criterion = "reminders"
-label = "Open reminders"
-description = "Open reminders that are overdue, due today, or due within the window."
+criterion = "reminders_due"
+label = "Reminders due"
+description = "Open reminders on your configured lists that are overdue or due today."
+variables = ["list", "title", "due", "status"]
+
+[[suggestions.sources]]
+criterion = "reminders_upcoming"
+label = "Upcoming reminders"
+description = "Open reminders on your configured lists due within the next few days."
+default_enabled = false
 variables = ["list", "title", "due", "status"]
 
 # Tier 1 worker: the executable the host spawns and supervises, speaking ndjson

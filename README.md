@@ -8,30 +8,12 @@ work.
 It reads Reminders through [`remindctl`](https://github.com/steipete/remindctl)
 and never touches the Reminders database itself.
 
-## Source
+## Sources
 
-One source, `reminders` (**Open reminders**), lists every open reminder that is
-overdue, due today, or due within `suggestion_window_days`. That is one stream of
-open work with one switch in Settings › Suggestions › Sources; the plugin asks
-`suggestions.sources` before every refresh and publishes nothing while it is off.
-
-Urgency is carried per item, not by a second source: each row's `status`
-variable is `overdue`, `today` or `upcoming`, and its reason says the same. To
-see today only, set the window to 1 day.
-
-### Which lists
-
-Every list by default. `remindctl show all --json` already reports each
-reminder's `listName`, so the plugin infers the set of lists from that rather
-than shipping names of its own; `suggestion_lists` is an optional filter for when
-you want to narrow it (say, everything except a shared household list). Each row
-names its list in `reason`, `source_ref` and the `{list}` variable.
-
-What still cannot be inferred is a *source* per list. The host validates every
-item's `criterion` against the `[[suggestions.sources]]` entries in the manifest,
-and the worker has no way to add one at runtime, so a list-shaped source would
-have to be written at release time — which is the same thing as naming your lists
-for you.
+| Source | criterion | On by default | What it lists |
+|---|---|---|---|
+| Reminders due | `reminders_due` | yes | Open reminders that are overdue or due today. |
+| Upcoming reminders | `reminders_upcoming` | no | Open reminders due within `suggestion_window_days`. |
 
 Items are ranked by urgency (overdue, then today, then upcoming), then due date,
 then title, and capped by `suggestion_max_items`. Undated reminders are not
@@ -46,9 +28,9 @@ can be done in a session, and says what stays the user's call. `{list}`,
 
 | Key | Default | Meaning |
 |---|---|---|
-| `suggestion_lists` | *(empty)* | Lists to read, comma separated, exactly as Reminders shows them. Empty reads every list. |
+| `suggestion_lists` | `AOE, Personal, Work` | List names to read, comma separated, exactly as Reminders shows them. |
 | `suggestion_project` | *(empty)* | Registered Project that Start opens a reminder's session in, by name or path. **Required for Start** — see below. |
-| `suggestion_window_days` | `14` | How far ahead to include reminders (max 60); overdue and today are always included. |
+| `suggestion_window_days` | `7` | How far ahead the Upcoming source reaches. |
 | `suggestion_max_items` | `25` | Most reminders published at once. |
 
 Settings live under Settings › Suggestions (a plugin source settings section) and
@@ -92,8 +74,7 @@ Published on start and on `suggestions.checks.run`:
 
 - `remindctl` is installed (and where).
 - Start project is set and resolves to exactly one registered Project.
-- Which lists are being read, and how many open reminders they hold; a
-  configured list that does not exist is flagged here.
+- The configured lists exist, and how many open reminders they hold.
 
 Failures publish `suggestions.error` instead, which keeps the last items the
 host accepted.

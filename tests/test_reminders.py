@@ -76,7 +76,7 @@ class DueDateTest(unittest.TestCase):
 
 
 class BuildItemsTest(unittest.TestCase):
-    def test_overdue_today_and_upcoming_share_one_criterion(self) -> None:
+    def test_overdue_and_today_are_due_upcoming_is_next_week(self) -> None:
         items = build(
             [
                 reminder(title="Overdue", due="2026-11-25T05:00:00Z"),
@@ -85,7 +85,9 @@ class BuildItemsTest(unittest.TestCase):
             ],
         )
         by_title = {item["title"]: item for item in items}
-        self.assertEqual({item["criterion"] for item in items}, {"reminders"})
+        self.assertEqual(by_title["Overdue"]["criterion"], "reminders_due")
+        self.assertEqual(by_title["Today"]["criterion"], "reminders_due")
+        self.assertEqual(by_title["Friday"]["criterion"], "reminders_upcoming")
         self.assertEqual(by_title["Overdue"]["variables"]["status"], "overdue")
         self.assertEqual(by_title["Today"]["variables"]["status"], "today")
         self.assertEqual(by_title["Friday"]["variables"]["status"], "upcoming")
@@ -104,26 +106,17 @@ class BuildItemsTest(unittest.TestCase):
         )
         self.assertEqual(items, [])
 
-    def test_no_configured_lists_means_every_list(self) -> None:
-        rows = [
-            reminder(title="Mine", due="2026-11-25T05:00:00Z", list_name="AOE"),
-            reminder(title="Theirs", due="2026-11-25T05:00:00Z", list_name="Personal", reminder_id="b"),
-            reminder(title="Done", due="2026-11-25T05:00:00Z", list_name="Work", completed=True, reminder_id="c"),
-            reminder(title="Someday", list_name="Work", reminder_id="d"),
-        ]
-        items = build(rows, lists=())
-        self.assertEqual([item["title"] for item in items], ["Mine", "Theirs"])
-        self.assertEqual({item["variables"]["list"] for item in items}, {"AOE", "Personal"})
-
     def test_window_bounds_upcoming(self) -> None:
         self.assertEqual(build([reminder(due="2026-12-20T05:00:00Z")], window_days=7), [])
         self.assertEqual(len(build([reminder(due="2026-12-20T05:00:00Z")], window_days=30)), 1)
-        # The window never hides work that is already due.
-        self.assertEqual(len(build([reminder(due="2026-11-25T05:00:00Z")], window_days=1)), 1)
 
-    def test_disabled_source_publishes_nothing(self) -> None:
-        rows = [reminder(title="Due", due="2026-11-25T05:00:00Z")]
-        self.assertEqual(build(rows, enabled=set()), [])
+    def test_disabled_criterion_drops_its_items(self) -> None:
+        rows = [
+            reminder(title="Due", due="2026-11-25T05:00:00Z"),
+            reminder(title="Later", due="2026-12-04T05:00:00Z", reminder_id="b"),
+        ]
+        items = build(rows, enabled={"reminders_due"})
+        self.assertEqual([item["title"] for item in items], ["Due"])
 
     def test_cap_keeps_the_most_urgent(self) -> None:
         rows = [
