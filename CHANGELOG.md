@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/agent-of-empires/plugin-reminders/compare/v0.2.0...v0.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **suggestions:** keep the two v0.1.1 source switches ([#5](https://github.com/agent-of-empires/plugin-reminders/issues/5)) ([991ec6e](https://github.com/agent-of-empires/plugin-reminders/commit/991ec6ee9b233834ff711ef10f569c802eb2c227))
+
 ## [0.2.0](https://github.com/agent-of-empires/plugin-reminders/compare/v0.1.1...v0.2.0) (2026-12-04)
 
 
