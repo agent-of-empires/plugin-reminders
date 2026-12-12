@@ -14,21 +14,25 @@ and never touches the Reminders database itself.
 |---|---|---|---|
 | Reminders due | `reminders_due` | yes | Open reminders that are overdue or due today. |
 | Upcoming reminders | `reminders_upcoming` | no | Open reminders due within `suggestion_window_days`. |
+| Undated reminders | `reminders_undated` | no | Open reminders with no due date, from the lists in `suggestion_undated_lists`. |
 
-Items are ranked by urgency (overdue, then today, then upcoming), then due date,
-then title, and capped by `suggestion_max_items`. Undated reminders are not
-published: they are most of a Reminders database and none of them say what to do
-next.
+Items are ranked by urgency (overdue, then today, then upcoming, then undated),
+then due date, then title, and capped by `suggestion_max_items`. An undated
+reminder is published only when its list is in `suggestion_undated_lists`: on any
+other list it is skipped, because undated items are most of a Reminders database
+and none of them say what to do next.
 
 Each item's draft prompt quotes the reminder, asks for the part of the work that
 can be done in a session, and says what stays the user's call. `{list}`,
-`{title}`, `{due}` and `{status}` are available as prompt-template variables.
+`{title}`, `{due}` and `{status}` are available as prompt-template variables;
+for an undated item `{due}` is empty and `{status}` is `undated`.
 
 ## Settings
 
 | Key | Default | Meaning |
 |---|---|---|
 | `suggestion_lists` | `AOE, Personal, Work` | List names to read, comma separated, exactly as Reminders shows them. |
+| `suggestion_undated_lists` | *(empty)* | Lists whose reminders show even when they have no due date, comma separated. These lists are read even when `suggestion_lists` does not name them. |
 | `suggestion_project` | *(empty)* | Registered Project that Start opens a reminder's session in, by name or path. **Required for Start** — see below. |
 | `suggestion_window_days` | `7` | How far ahead the Upcoming source reaches. |
 | `suggestion_max_items` | `25` | Most reminders published at once. |

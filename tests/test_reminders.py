@@ -37,7 +37,7 @@ def reminder(
     return row
 
 
-def build(rows, *, lists=("AOE",), window_days=7, max_items=25, enabled=None, project=None):
+def build(rows, *, lists=("AOE",), window_days=7, max_items=25, enabled=None, project=None, undated=()):
     return reminders.build_items(
         rows,
         lists=list(lists),
@@ -46,6 +46,7 @@ def build(rows, *, lists=("AOE",), window_days=7, max_items=25, enabled=None, pr
         enabled=set(reminders.CRITERIA) if enabled is None else set(enabled),
         project=project,
         today=TODAY,
+        undated_lists=list(undated),
     )
 
 
@@ -105,6 +106,33 @@ class BuildItemsTest(unittest.TestCase):
             ],
         )
         self.assertEqual(items, [])
+
+    def test_undated_shows_only_on_a_named_list(self) -> None:
+        rows = [reminder(title="Someday", list_name="AOE")]
+        self.assertEqual(build(rows), [])
+        (item,) = build(rows, undated=("AOE",))
+        self.assertEqual(item["criterion"], "reminders_undated")
+        self.assertEqual(item["variables"]["status"], "undated")
+        self.assertEqual(item["variables"]["due"], "")
+        self.assertTrue(item["reason"].startswith("No due date"))
+        self.assertIn("has no due date", item["draft"]["prompt"])
+        self.assertIn("due: none (undated)", item["preview"])
+
+    def test_undated_list_is_read_without_being_in_the_dated_lists(self) -> None:
+        rows = [reminder(title="Someday", list_name="Ideas")]
+        (item,) = build(rows, lists=("AOE",), undated=("Ideas",))
+        self.assertEqual(item["title"], "Someday")
+
+    def test_undated_criterion_can_be_turned_off(self) -> None:
+        rows = [reminder(title="Someday")]
+        self.assertEqual(build(rows, undated=("AOE",), enabled={"reminders_due"}), [])
+
+    def test_undated_items_rank_after_dated_ones(self) -> None:
+        rows = [
+            reminder(title="Someday"),
+            reminder(title="Due", due="2026-11-25T05:00:00Z", reminder_id="b"),
+        ]
+        self.assertEqual([item["title"] for item in build(rows, undated=("AOE",))], ["Due", "Someday"])
 
     def test_window_bounds_upcoming(self) -> None:
         self.assertEqual(build([reminder(due="2026-12-20T05:00:00Z")], window_days=7), [])
