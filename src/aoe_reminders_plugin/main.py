@@ -42,10 +42,12 @@ SUGGESTIONS_CHECKS_RUN = "suggestions.checks.run"
 SETTINGS_CHANGED = "plugin.settings.changed"
 
 LISTS_SETTING = "suggestion_lists"
+UNDATED_SETTING = "suggestion_undated_lists"
 PROJECT_SETTING = "suggestion_project"
 WINDOW_SETTING = "suggestion_window_days"
 MAX_SETTING = "suggestion_max_items"
 DEFAULT_LISTS = "AOE, Personal, Work"
+DEFAULT_UNDATED_LISTS = ""
 DEFAULT_WINDOW_DAYS = 7
 DEFAULT_MAX_ITEMS = 25
 
@@ -215,13 +217,14 @@ class Runtime:
             return None, f"No registered project is named {wanted!r}; set Start project to one that is."
         return None, f"{wanted!r} matches more than one project; set Start project to its path."
 
-    def _settings(self) -> tuple[list[str], int, int]:
+    def _settings(self) -> tuple[list[str], list[str], int, int]:
         lists = reminders.parse_lists(self._setting(LISTS_SETTING, DEFAULT_LISTS))
+        undated = reminders.parse_lists(self._setting(UNDATED_SETTING, DEFAULT_UNDATED_LISTS))
         window = self._setting(WINDOW_SETTING, DEFAULT_WINDOW_DAYS)
         cap = self._setting(MAX_SETTING, DEFAULT_MAX_ITEMS)
         window = window if isinstance(window, int) and not isinstance(window, bool) and window >= 1 else DEFAULT_WINDOW_DAYS
         cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and cap >= 1 else DEFAULT_MAX_ITEMS
-        return lists, window, cap
+        return lists, undated, window, cap
 
     # --- publishing -------------------------------------------------------
 
@@ -263,8 +266,8 @@ class Runtime:
             # from when a source was on.
             self._set_items([])
             return
-        lists, window, cap = self._settings()
-        if not lists:
+        lists, undated, window, cap = self._settings()
+        if not lists and not undated:
             self._error("No reminder lists are configured: set Reminder lists in this plugin's settings.")
             return
         try:
@@ -281,13 +284,14 @@ class Runtime:
                 max_items=cap,
                 enabled=enabled,
                 project=project,
+                undated_lists=undated,
             ),
         )
 
     # --- setup checks -----------------------------------------------------
 
     def _checks(self) -> list[dict[str, Any]]:
-        lists, _window, _cap = self._settings()
+        lists, undated, _window, _cap = self._settings()
         report: list[dict[str, Any]] = []
         if shutil.which(reminders.REMINDCTL) is None:
             report.append(
@@ -301,7 +305,7 @@ class Runtime:
             )
             return report
         report.append(reminders.check("remindctl", "remindctl is installed", "ok", shutil.which(reminders.REMINDCTL) or ""))
-        if not lists:
+        if not lists and not undated:
             report.append(
                 reminders.check(
                     "lists",
@@ -336,8 +340,9 @@ class Runtime:
             ),
         )
         available = reminders.list_names(raw)
-        missing = [name for name in lists if name not in available]
-        open_count = len(reminders.open_reminders(raw, lists))
+        wanted = list(dict.fromkeys([*lists, *undated]))
+        missing = [name for name in wanted if name not in available]
+        open_count = len(reminders.open_reminders(raw, wanted))
         report.append(
             reminders.check(
                 "lists",
@@ -346,7 +351,7 @@ class Runtime:
                 (
                     f"Not found in Reminders: {', '.join(missing)}. Lists seen: {', '.join(available) or 'none'}."
                     if missing
-                    else f"{open_count} open reminder{'s' if open_count != 1 else ''} across {', '.join(lists)}."
+                    else f"{open_count} open reminder{'s' if open_count != 1 else ''} across {', '.join(wanted)}."
                 ),
             ),
         )

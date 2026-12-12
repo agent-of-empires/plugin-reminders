@@ -4,10 +4,11 @@
 access path: the plugin never opens the Reminders database, so the user's
 grant lives where the CLI already asked for it.
 
-Two criteria are published, matching the two reasons a reminder is worth a
-session *now*: it is due (overdue or today), or it is coming up. Undated
-reminders are skipped -- "someday" items are most of a Reminders database and
-none of them say what to do next.
+Three criteria are published, matching the reasons a reminder is worth a
+session: it is due (overdue or today), it is coming up, or it sits on a list the
+user named as "show everything". Undated reminders are skipped unless their list
+is named that way -- "someday" items are most of a Reminders database and none of
+them say what to do next.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ SOURCE_URL = "https://www.icloud.com/reminders/"
 
 # Provider ranking order, mirrored by the `[[suggestions.sources]]` blocks in
 # aoe-plugin.toml.
-CRITERIA: tuple[str, ...] = ("reminders_due", "reminders_upcoming")
+CRITERIA: tuple[str, ...] = ("reminders_due", "reminders_upcoming", "reminders_undated")
 # Every item of a criterion carries exactly these; the host rejects the whole
 # snapshot otherwise.
 VARIABLES: tuple[str, ...] = ("list", "title", "due", "status")
@@ -47,6 +48,7 @@ ERROR_BYTES = 4096
 STATUS_OVERDUE = "overdue"
 STATUS_TODAY = "today"
 STATUS_UPCOMING = "upcoming"
+STATUS_UNDATED = "undated"
 
 log = logging.getLogger(__name__)
 
@@ -167,7 +169,9 @@ def _fmt_day(day: date) -> str:
     return f"{day:%a} {day:%b} {day.day}"
 
 
-def _reason(status: str, due: date, label: str) -> str:
+def _reason(status: str, due: date | None, label: str) -> str:
+    if status == STATUS_UNDATED:
+        return f"No due date · {label}"
     if status == STATUS_OVERDUE:
         return f"Overdue since {_fmt_day(due)} · {label}"
     if status == STATUS_TODAY:
@@ -175,7 +179,9 @@ def _reason(status: str, due: date, label: str) -> str:
     return f"Due {_fmt_day(due)} · {label}"
 
 
-def _due_phrase(status: str, due: date) -> str:
+def _due_phrase(status: str, due: date | None) -> str:
+    if status == STATUS_UNDATED:
+        return "has no due date"
     if status == STATUS_OVERDUE:
         return f"was due {due.isoformat()} and is overdue"
     if status == STATUS_TODAY:
@@ -183,16 +189,19 @@ def _due_phrase(status: str, due: date) -> str:
     return f"is due {due.isoformat()}"
 
 
-def _preview(reminder: dict[str, Any], status: str, due: date) -> str:
+def _preview(reminder: dict[str, Any], status: str, due: date | None) -> str:
     lines = [f"list: {reminder.get('listName') or ''}"]
-    lines.append(f"due: {due.isoformat()} ({status})")
+    if status == STATUS_UNDATED:
+        lines.append("due: none (undated)")
+    else:
+        lines.append(f"due: {due.isoformat()} ({status})")
     priority = str(reminder.get("priority") or "none").lower()
     if priority not in {"none", ""}:
         lines.append(f"priority: {priority}")
     return clamp("\n".join(lines), PREVIEW_BYTES)
 
 
-def _prompt(title: str, label: str, status: str, due: date) -> str:
+def _prompt(title: str, label: str, status: str, due: date | None) -> str:
     """The draft a start sends. Fixed prose; the reminder text stays quoted."""
     return clamp(
         f'A reminder from my "{label}" list {_due_phrase(status, due)}:\n\n'
@@ -209,7 +218,7 @@ def _item(
     reminder: dict[str, Any],
     *,
     status: str,
-    due: date,
+    due: date | None,
     criterion: str,
     project: str | None,
 ) -> dict[str, Any] | None:
@@ -233,7 +242,7 @@ def _item(
         "variables": {
             "list": clamp(label, VARIABLE_BYTES),
             "title": clamp(title, VARIABLE_BYTES),
-            "due": due.isoformat(),
+            "due": due.isoformat() if due else "",
             "status": status,
         },
         "draft": {"title": clamp(title, TITLE_BYTES), "prompt": _prompt(title, label, status, due)},
@@ -243,7 +252,9 @@ def _item(
     return item
 
 
-_ORDER = {STATUS_OVERDUE: 0, STATUS_TODAY: 1, STATUS_UPCOMING: 2}
+_ORDER = {STATUS_OVERDUE: 0, STATUS_TODAY: 1, STATUS_UPCOMING: 2, STATUS_UNDATED: 3}
+# Undated items rank below every dated one, so they sort last.
+_LAST_DATE = date.max
 
 
 def build_items(
@@ -255,20 +266,31 @@ def build_items(
     enabled: set[str] | frozenset[str],
     project: str | None = None,
     today: date | None = None,
+    undated_lists: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Map remindctl's rows to suggestion items for the enabled criteria.
 
-    Undated reminders are dropped, as is anything further out than
-    `window_days`. Ranking is by urgency, then due date, then title.
+    Reminders on `undated_lists` are published even when they have no due date;
+    an undated reminder on any other list is dropped, as is anything further out
+    than `window_days`. Ranking is by urgency, then due date, then title.
     """
     today = today or date.today()
     wanted = set(enabled) & set(CRITERIA)
+    always = set(undated_lists or ())
+    lists = list(dict.fromkeys([*lists, *always]))
     if not lists or not wanted:
         return []
     ranked: list[tuple[tuple[int, date, str], dict[str, Any]]] = []
     for reminder in open_reminders(raw, lists):
         due = due_local_date(reminder)
         if due is None:
+            label = str(reminder.get("listName") or "").strip()
+            if label not in always or "reminders_undated" not in wanted:
+                continue
+            item = _item(reminder, status=STATUS_UNDATED, due=None, criterion="reminders_undated", project=project)
+            if item is None:
+                continue
+            ranked.append(((_ORDER[STATUS_UNDATED], _LAST_DATE, item["title"].lower()), item))
             continue
         status = classify(due, today)
         if status == STATUS_OVERDUE or status == STATUS_TODAY:

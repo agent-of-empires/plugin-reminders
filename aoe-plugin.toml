@@ -40,6 +40,17 @@ description = "List names to pull open reminders from, comma separated, as they 
 type = "string"
 default = "AOE, Personal, Work"
 
+# Lists whose reminders are published even when they carry no due date. Empty
+# by default: undated items are most of a Reminders database and most of them do
+# not say what to do next. Naming a list here means "I want everything on it",
+# and its name is read even if `suggestion_lists` does not name it.
+[[settings]]
+key = "suggestion_undated_lists"
+label = "Lists without due dates"
+description = "List names whose reminders show even when they have no due date, comma separated. Empty means undated reminders are never published."
+type = "string"
+default = ""
+
 # How far ahead the "Upcoming reminders" source reaches. Overdue and due-today
 # items are always in "Reminders due", whatever this says.
 [[settings]]
@@ -94,6 +105,15 @@ variables = ["list", "title", "due", "status"]
 criterion = "reminders_upcoming"
 label = "Upcoming reminders"
 description = "Open reminders on your configured lists due within the next few days."
+default_enabled = false
+variables = ["list", "title", "due", "status"]
+
+# Undated reminders, only from the lists named in "Lists without due dates".
+# `{due}` is empty for these items; `{status}` is "undated".
+[[suggestions.sources]]
+criterion = "reminders_undated"
+label = "Undated reminders"
+description = "Open reminders with no due date, from the lists you named as show-everything lists."
 default_enabled = false
 variables = ["list", "title", "due", "status"]
 
