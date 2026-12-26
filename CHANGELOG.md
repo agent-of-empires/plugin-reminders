@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/agent-of-empires/plugin-reminders/compare/v0.2.1...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* **suggestions:** publish undated reminders from named lists ([#7](https://github.com/agent-of-empires/plugin-reminders/issues/7)) ([00be07d](https://github.com/agent-of-empires/plugin-reminders/commit/00be07d1cab15e844bf73111d8dbe5cad51cc32c))
+
 ## [0.2.1](https://github.com/agent-of-empires/plugin-reminders/compare/v0.2.0...v0.2.1) (2026-12-10)
 
 
