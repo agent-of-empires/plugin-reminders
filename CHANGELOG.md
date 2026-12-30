@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/agent-of-empires/plugin-reminders/compare/v0.3.0...v0.3.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **hooks:** allow Git merge and autosquash messages ([#15](https://github.com/agent-of-empires/plugin-reminders/issues/15)) ([3584cb4](https://github.com/agent-of-empires/plugin-reminders/commit/3584cb4846e81618f8800074b3d59380882e1362))
+
 ## [0.3.0](https://github.com/agent-of-empires/plugin-reminders/compare/v0.2.1...v0.3.0) (2026-12-12)
 
 
